@@ -365,3 +365,34 @@ fn an_hdr_stream_without_hdr_output_plays_sdr_with_a_note_only_under_gamescope()
     assert_eq!(hdr_stream(false, false, true), HdrStream::Sdr);
     assert_eq!(hdr_stream(false, true, false), HdrStream::Sdr);
 }
+
+#[test]
+fn mesa_version_reads_driver_info() {
+    assert_eq!(mesa_version("Mesa 26.3.1 - kisak-mesa PPA"), Some((26, 3, 1)));
+    assert_eq!(mesa_version("Intel open-source Mesa driver Mesa 25.2.8-0ubuntu0.24.04.5"), Some((25, 2, 8)));
+    assert_eq!(mesa_version("Mesa 26.0.0-devel (git-1a2b3c)"), Some((26, 0, 0)));
+    assert_eq!(mesa_version("Mesa 26.1"), Some((26, 1, 0)));
+    assert_eq!(mesa_version("580.95.05"), None, "NVIDIA's driverInfo");
+    assert_eq!(mesa_version("Mesa"), None);
+}
+
+#[test]
+fn kms_gpu_hdr_waits_for_a_fixed_mesa() {
+    use std::ffi::OsStr;
+    assert!(kms_gpu_hdr("Mesa 25.2.8", None).unwrap_err().contains("offers no HDR"), "before 25.3");
+    let crash = kms_gpu_hdr("Mesa 26.3.1 - kisak-mesa PPA", None).unwrap_err();
+    assert!(crash.contains("can crash") && crash.contains(KMS_GPU_HDR_ENVIRONMENT), "{crash}");
+    assert!(kms_gpu_hdr("580.95.05", None).unwrap_err().contains("not Mesa"));
+    assert_eq!(kms_gpu_hdr("Mesa 26.3.1", Some(OsStr::new("1"))), Ok(()), "a Mesa with the fix, by hand");
+    assert_eq!(kms_gpu_hdr("580.95.05", Some(OsStr::new("1"))), Ok(()));
+    assert!(kms_gpu_hdr("Mesa 99.0.0", Some(OsStr::new("0"))).is_err(), "0 turns it off");
+    if let Some(fixed) = KMS_HDR_FIXED_MESA {
+        let (major, minor, patch) = fixed;
+        assert_eq!(kms_gpu_hdr(&format!("Mesa {major}.{minor}.{patch}"), None), Ok(()));
+    }
+}
+
+#[test]
+fn kms_hdr_off_does_not_switch_the_renderer_again() {
+    assert!(!pq_unused(false, Some(Err(SdrReason::KmsHdrOff)), true, false));
+}

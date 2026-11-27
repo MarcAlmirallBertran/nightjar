@@ -62,6 +62,17 @@ pub fn renderer_driver(renderer: *mut SDL_Renderer) -> String {
     one_line(&parts)
 }
 
+/// The Vulkan driver's driverInfo of `renderer`'s GPU device ("Mesa 26.3.1"), empty without one.
+#[cfg(target_os = "linux")]
+fn gpu_driver_info(renderer: *mut SDL_Renderer) -> String {
+    let gpu = renderer_pointer(renderer, SDL_PROP_RENDERER_GPU_DEVICE_POINTER).cast::<SDL_GPUDevice>();
+    if gpu.is_null() {
+        return String::new();
+    }
+    // SAFETY: the renderer's live GPU device and a property name constant; SDL keeps the string.
+    unsafe { c_text(SDL_GetStringProperty(SDL_GetGPUDeviceProperties(gpu), SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, std::ptr::null())) }
+}
+
 /// `parts` on one line with single spaces: a driver's own text can hold newlines
 /// (`SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING`), which the guard's file keeps as spaces.
 fn one_line(parts: &[String]) -> String {
@@ -269,6 +280,20 @@ unsafe fn hdr_output(window: *mut SDL_Window, props: SDL_PropertiesID, renderer:
         // offering HDR10 alone has no other, and tries it each time as before.
         let pq_failed_before = hdr_stream && !scrgb_first && offered.hdr10 && (!gamescope || offered.scrgb) && pq_failed();
         let plan = handheld::plan(gamescope, window_hdr, display_hdr, hdr_asked, hdr_stream && !scrgb_first && !pq_failed_before, offered);
+        // Straight to the display (KMS) the Vulkan driver presents HDR itself, and Mesa up to a
+        // release with the fix crashes once an HDR swapchain is replaced: off there unless asked
+        // for (`handheld::kms_gpu_hdr`), and HDR streams play on video planes with OpenGL.
+        #[cfg(target_os = "linux")]
+        let plan = match crate::kms::active() && plan.decision.is_ok() {
+            true => match handheld::kms_gpu_hdr(&gpu_driver_info(renderer), std::env::var_os(handheld::KMS_GPU_HDR_ENVIRONMENT).as_deref()) {
+                Ok(()) => plan,
+                Err(why) => {
+                    eprintln!("nightjar: kms: no HDR on the GPU renderer: {why}");
+                    handheld::Plan { decision: Err(handheld::SdrReason::KmsHdrOff), set_window_hdr: false, rebuild: false }
+                }
+            },
+            false => plan,
+        };
         // Straight to the display (KMS) SDL has no HDR state for the window either, as under
         // gamescope: Nightjar sets it for the HDR renderer, or SDL draws it as SDR.
         #[cfg(target_os = "linux")]
