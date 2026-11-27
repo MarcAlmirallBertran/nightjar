@@ -261,6 +261,11 @@ unsafe fn hdr_output(window: *mut SDL_Window, props: SDL_PropertiesID, renderer:
         let offered = super::hdr::offered(renderer);
         let name = renderer_name(renderer);
         let display_hdr = super::hdr::any_display_hdr();
+        // Straight to the display SDL reports no display's HDR; the connector and the display's
+        // EDID say it, as for HDR on video planes, and Mesa's KHR_display (25.3 and later) sets
+        // the connector's Colorspace and HDR metadata from the HDR10 swapchain.
+        #[cfg(target_os = "linux")]
+        let display_hdr = display_hdr || (crate::kms::active() && crate::stream::kms_scanout::display_hdr(window).is_ok());
         let hdr_asked = super::hdr::hdr_asked();
         let hdr_stream = HDR_STREAM.load(std::sync::atomic::Ordering::Relaxed);
         // Gamescope kept at scRGB (`NIGHTJAR_GAMESCOPE_PQ=0`) plans as for no HDR stream.
