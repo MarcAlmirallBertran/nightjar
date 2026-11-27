@@ -228,7 +228,7 @@ impl App {
             (!gpu && !state.vulkan_video && vulkan_video && state.choice == config::Renderer::Auto && gpu_for_vulkan_video(vulkan_video, vulkan_choice))
                 .then_some("Vulkan video")
         });
-        let display_hdr = settings.hdr && handheld::hdr_display(handheld::gamescope(), sdl::any_display_hdr());
+        let display_hdr = settings.hdr && handheld::hdr_display(handheld::gamescope(), sdl::display_hdr_for(self.window));
         // A stream that still stops on the old device: wait for it before a switch this stream
         // needs, and refuse the start when it does not end in time instead of skipping the switch
         // silently. A switch the stream does not need waits for nothing.

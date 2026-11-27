@@ -260,12 +260,7 @@ unsafe fn hdr_output(window: *mut SDL_Window, props: SDL_PropertiesID, renderer:
         );
         let offered = super::hdr::offered(renderer);
         let name = renderer_name(renderer);
-        let display_hdr = super::hdr::any_display_hdr();
-        // Straight to the display SDL reports no display's HDR; the connector and the display's
-        // EDID say it, as for HDR on video planes, and Mesa's KHR_display (25.3 and later) sets
-        // the connector's Colorspace and HDR metadata from the HDR10 swapchain.
-        #[cfg(target_os = "linux")]
-        let display_hdr = display_hdr || (crate::kms::active() && crate::stream::kms_scanout::display_hdr(window).is_ok());
+        let display_hdr = super::hdr::display_hdr_for(window);
         let hdr_asked = super::hdr::hdr_asked();
         let hdr_stream = HDR_STREAM.load(std::sync::atomic::Ordering::Relaxed);
         // Gamescope kept at scRGB (`NIGHTJAR_GAMESCOPE_PQ=0`) plans as for no HDR stream.
@@ -274,6 +269,10 @@ unsafe fn hdr_output(window: *mut SDL_Window, props: SDL_PropertiesID, renderer:
         // offering HDR10 alone has no other, and tries it each time as before.
         let pq_failed_before = hdr_stream && !scrgb_first && offered.hdr10 && (!gamescope || offered.scrgb) && pq_failed();
         let plan = handheld::plan(gamescope, window_hdr, display_hdr, hdr_asked, hdr_stream && !scrgb_first && !pq_failed_before, offered);
+        // Straight to the display (KMS) SDL has no HDR state for the window either, as under
+        // gamescope: Nightjar sets it for the HDR renderer, or SDL draws it as SDR.
+        #[cfg(target_os = "linux")]
+        let plan = handheld::Plan { set_window_hdr: plan.set_window_hdr || (crate::kms::active() && plan.decision.is_ok() && !window_hdr), ..plan };
         let mut decision = plan.decision;
         // The stream asked for HDR and PQ failed before: say that, not that PQ is for HDR streams only.
         if pq_failed_before && decision == Err(handheld::SdrReason::PqWithoutHdrStream) {
