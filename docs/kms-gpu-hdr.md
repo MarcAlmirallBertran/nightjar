@@ -57,7 +57,7 @@ on both HDR stream starts with Mesa 26.3.1. The fix makes that commit blocking w
 event, and makes swapchain destruction wait, a bounded time, for flips of its images still in
 flight; with it, the same build ran three HDR streams (the GPU renderer forced, then Automatic, then
 OpenGL and back) without a crash. Reported to Mesa with the fix as
-[mesa#17046](https://gitlab.freedesktop.org/mesa/mesa/-/issues/17046); the crashing cleanup came with
+[mesa#17046](https://gitlab.freedesktop.org/mesa/mesa/-/work_items/17046); the crashing cleanup came with
 !35461's "wsi/display: Clean up DRM hdr/color state on swapchain destruction". Until a released Mesa
 has the fix, `handheld::KMS_HDR_FIXED_MESA` is None.
 
