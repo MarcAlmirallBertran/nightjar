@@ -37,6 +37,11 @@ swapchain. What that needs:
    Nightjar takes the display's HDR from the connector and EDID, as for video planes
    (`sdl::display_hdr_for`), and sets the window's HDR state for the PQ renderer itself, as under
    gamescope.
+4. **SDR again after the stream.** Straight to the display the HDR swapchain is what keeps the
+   display in HDR, so back in the launcher Nightjar makes the GPU renderer again for SDR once the
+   stream has let go of the device (`handheld::sdr_after_hdr_stream`): the display leaves HDR as it
+   does after a stream on video planes. Destroying the HDR swapchain there is the same cleanup that
+   crashes unpatched Mesa below. Under a compositor the renderer stays for the next HDR stream.
 
 ### Why it is off: a crash in Mesa
 

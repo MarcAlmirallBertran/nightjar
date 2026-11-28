@@ -396,3 +396,16 @@ fn kms_gpu_hdr_waits_for_a_fixed_mesa() {
 fn kms_hdr_off_does_not_switch_the_renderer_again() {
     assert!(!pq_unused(false, Some(Err(SdrReason::KmsHdrOff)), true, false));
 }
+
+#[test]
+fn kms_hdr_renderer_goes_back_to_sdr_after_the_stream() {
+    // Straight to the display, the HDR swapchain made for the stream is what keeps the TV in HDR.
+    assert!(sdr_after_hdr_stream(true, true, true, false));
+    // Not while a stream or a start still uses the device: asked again later.
+    assert!(!sdr_after_hdr_stream(true, true, true, true));
+    // Not under a compositor, which decides the display's mode: the renderer waits for the next HDR stream.
+    assert!(!sdr_after_hdr_stream(false, true, true, false));
+    // Not when the KMS guard kept the stream's renderer at SDR, nor for a renderer not made for HDR.
+    assert!(!sdr_after_hdr_stream(true, true, false, false));
+    assert!(!sdr_after_hdr_stream(true, false, true, false));
+}

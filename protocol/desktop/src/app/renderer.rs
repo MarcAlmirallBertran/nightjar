@@ -314,6 +314,32 @@ impl App {
         }
     }
 
+    /// Back in the launcher straight to the display (KMS), the GPU renderer made for an HDR stream
+    /// is made again for SDR (`handheld::sdr_after_hdr_stream`), so the display leaves HDR as it
+    /// does after a stream on OpenGL's video planes. The next HDR stream switches again
+    /// (`switch_for_stream`). A device still in use asks again after a pause.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn leave_hdr_after_stream(&mut self) {
+        // A renderer the KMS guard kept at SDR (`handheld::kms_gpu_hdr`) has no HDR to leave.
+        let hdr_swapchain = self.renderer_state.made_for_hdr && kms::active() && sdl::swapchain_takes_hdr(self.renderer);
+        if !hdr_swapchain || self.hdr_leave_retry.is_some_and(|at| Instant::now() < at) {
+            return;
+        }
+        let busy = self.streaming.is_some() || self.pending_replace.is_some() || self.attempts.is_connecting() || self.attempts.is_busy()
+            || self.probe.is_some() || !self.ending_probes.is_empty() || self.teardowns_busy();
+        if !handheld::sdr_after_hdr_stream(true, true, hdr_swapchain, busy) {
+            self.hdr_leave_retry = Some(Instant::now() + Duration::from_secs(1));
+            return;
+        }
+        self.hdr_leave_retry = None;
+        match self.rebuild_renderer(true, false, false, self.renderer_state.vulkan_video, "the launcher in SDR") {
+            Ok(()) => {}
+            Err(Rebuild::Busy(_)) => self.hdr_leave_retry = Some(Instant::now() + Duration::from_secs(1)),
+            // A renderer of the old kind was made in its place, not for HDR: nothing to ask again.
+            Err(error @ Rebuild::Failed(_)) => eprintln!("nightjar: the SDR renderer after an HDR stream could not be made: {}", error.text()),
+        }
+    }
+
     /// A changed Renderer setting, applied once with nothing streaming (`handheld::renderer_for_choice`).
     #[cfg(target_os = "linux")]
     pub(crate) fn apply_renderer_choice(&mut self) {

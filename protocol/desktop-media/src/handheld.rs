@@ -555,6 +555,17 @@ pub fn renderer_switch(choice: Renderer, now: RendererNow, need: Option<&'static
     (hdr && display_hdr && (!now.hdr_swapchain || now.pq_unused) && !now.made_for_hdr).then_some(RendererSwitch::ForHdr)
 }
 
+/// Whether the launcher makes the renderer again for SDR after an HDR stream. Straight to the
+/// display (`kms`) the GPU renderer's HDR swapchain is what keeps the display in HDR, so once
+/// nothing uses its device (`busy`) the renderer made for that stream (`made_for_hdr`) and
+/// presenting HDR (`hdr_swapchain`) goes, as the video planes go back to SDR after a stream on
+/// OpenGL. Elsewhere the compositor decides the display's mode, and the renderer stays for the
+/// next HDR stream.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn sdr_after_hdr_stream(kms: bool, made_for_hdr: bool, hdr_swapchain: bool, busy: bool) -> bool {
+    kms && made_for_hdr && hdr_swapchain && !busy
+}
+
 /// Whether HDR can reach a display, for the renderer switch: gamescope presents HDR whatever the
 /// displays report, as in [`plan`]; elsewhere a display has HDR on.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
