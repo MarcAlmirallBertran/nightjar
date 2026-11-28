@@ -794,11 +794,12 @@ fn paint_pointer(ctx: &egui::Context) {
     let p = |x: f32, y: f32| at + Vec2::new(x, y);
     let white = egui::Color32::WHITE;
     let black = egui::Stroke::new(1.2, egui::Color32::BLACK);
-    // The head and the tail, each convex, then the outline around both.
-    painter.add(egui::Shape::convex_polygon(vec![p(0.0, 0.0), p(0.0, 17.0), p(12.0, 12.0)], white, egui::Stroke::NONE));
-    painter.add(egui::Shape::convex_polygon(vec![p(4.0, 12.5), p(6.5, 11.5), p(10.0, 19.0), p(7.5, 20.0)], white, egui::Stroke::NONE));
-    painter.add(egui::Shape::closed_line(
-        vec![p(0.0, 0.0), p(0.0, 17.0), p(4.0, 12.5), p(7.5, 20.0), p(10.0, 19.0), p(6.5, 11.5), p(12.0, 12.0)],
-        black,
-    ));
+    // The arrow is concave, so it is filled as convex pieces that stay inside its outline:
+    // three triangles fanned from the tip, then the tail.
+    let outline = [p(0.0, 0.0), p(0.0, 17.0), p(4.0, 12.5), p(7.5, 20.0), p(10.0, 19.0), p(6.5, 11.5), p(12.0, 12.0)];
+    let [tip, left, notch_left, tail_left, tail_right, notch_right, right] = outline;
+    for piece in [vec![tip, left, notch_left], vec![tip, notch_left, notch_right], vec![tip, notch_right, right], vec![notch_left, tail_left, tail_right, notch_right]] {
+        painter.add(egui::Shape::convex_polygon(piece, white, egui::Stroke::NONE));
+    }
+    painter.add(egui::Shape::closed_line(outline.to_vec(), black));
 }
