@@ -263,7 +263,7 @@ pub fn pq_unused(scrgb_first: bool, decision: Option<Result<Output, SdrReason>>,
 pub const KMS_GPU_HDR_ENVIRONMENT: &str = "NIGHTJAR_KMS_GPU_HDR";
 
 /// The first Mesa whose `VK_KHR_display` no longer frees an HDR swapchain with a page flip still
-/// to come ([`kms_gpu_hdr`]). None while no released Mesa has the fix.
+/// to come ([`kms_gpu_hdr`]): mesa#17046. None while no released Mesa has the fix.
 pub const KMS_HDR_FIXED_MESA: Option<(u32, u32, u32)> = None;
 
 /// The first Mesa whose `VK_KHR_display` offers HDR10 (its connector's Colorspace and HDR metadata).
